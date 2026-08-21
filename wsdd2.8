@@ -173,6 +173,12 @@ Set WSDD query over HTTP response values in a comma-delimited list. The
 valid/necessary keys are: \fBvendor, model, serial, sku, vendorurl,
 modelurl, presentationurl\fR.
 .br
+Each pair is delimited by a comma. Within a pair the key ends at the
+first colon or blank, and the value is everything up to the next comma,
+so a value may itself contain colons and blanks - a URL needs no
+quoting beyond keeping the whole list as one argument. A value may not
+contain a comma. An unknown key is an error.
+.br
 This option overrides /proc/sys/dev/boot/info readouts.
 .RE
 
