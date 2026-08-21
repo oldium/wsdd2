@@ -173,13 +173,21 @@ static int llmnr_send_response(struct endpoint *ep, _saddr_t *sa,
 	in_name = strdup("");
 	in_name_len = 0;
 	in_name_p = &in[12];
-	while (*in_name_p > 0) {
+	const uint8_t *in_end = in + inlen;
+	while (in_name_p < in_end && *in_name_p > 0) {
 		/*
 		 * not supporting message compression
 		 * see section 4.1.4 of RFC 1035
 		 */
 		if (*in_name_p >= 0xC0) {
 			DEBUG(1, L, "llmnr: message compression not supported");
+			free(in_name);
+			return -1;
+		}
+
+		/* the label body must lie within the packet */
+		if (in_name_p + 1 + *in_name_p >= in_end) {
+			DEBUG(1, L, "llmnr: label runs past end of packet");
 			free(in_name);
 			return -1;
 		}
@@ -214,6 +222,13 @@ static int llmnr_send_response(struct endpoint *ep, _saddr_t *sa,
 	 * this implementation only supports questions of type A
 	 * or AAAA
 	 */
+	/* need the name terminator plus the 4 bytes of QTYPE and QCLASS */
+	if (in_name_p + 4 >= in_end) {
+		DEBUG(1, L, "llmnr: question section truncated");
+		free(in_name);
+		return -1;
+	}
+
 	qtype = in_name_p[1] * 256 + in_name_p[2];
 	if (qtype != DNS_TYPE_ANY && qtype != DNS_TYPE_A && qtype != DNS_TYPE_AAAA) {
 		DEBUG(1, L, "llmnr: record in question not of type ANY or A or AAAA: %#x", qtype);
